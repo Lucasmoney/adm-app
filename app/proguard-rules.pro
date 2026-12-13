@@ -1,0 +1,4 @@
+-keepattributes *Annotation*
+-keep class com.admlabs.adm.core.data.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
