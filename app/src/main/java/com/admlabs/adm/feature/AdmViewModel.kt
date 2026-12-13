@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.admlabs.adm.AppContainer
 import com.admlabs.adm.BuildConfig
 import com.admlabs.adm.core.data.*
+import com.admlabs.adm.core.designsystem.AvatarVisualState
 import com.admlabs.adm.core.designsystem.PixelIconType
+import com.admlabs.adm.core.domain.*
 import com.admlabs.adm.core.notifications.AdmNotificationHelper
 import com.admlabs.adm.core.updater.AppReleaseInfo
 import com.admlabs.adm.core.updater.GitHubAppUpdater
@@ -17,8 +19,57 @@ import kotlinx.coroutines.launch
 
 class AdmViewModel(private val container: AppContainer) : ViewModel() {
     private val repo = container.repository
+    private val rpgRepo = container.rpgRepository
     val aiEngine = container.aiEngine
     val voiceSpeaker = container.voiceSpeaker
+
+    // === RPG Advanced Module Reactive Flows ===
+    val appearance: StateFlow<CharacterAppearanceEntity> = rpgRepo.appearanceFlow
+        .map { it ?: CharacterAppearanceEntity() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CharacterAppearanceEntity())
+
+    val equipment: StateFlow<List<CharacterEquipmentEntity>> = rpgRepo.equipmentFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val ownedRpgItems: StateFlow<List<OwnedRpgItemEntity>> = rpgRepo.ownedItemsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val ownedPets: StateFlow<List<OwnedPetEntity>> = rpgRepo.petsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val ownedMounts: StateFlow<List<OwnedMountEntity>> = rpgRepo.mountsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val builds: StateFlow<List<CharacterBuildEntity>> = rpgRepo.buildsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val discoveredSpecies: StateFlow<List<DiscoveredSpeciesEntity>> = rpgRepo.discoveredSpeciesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val avatarVisualState: StateFlow<AvatarVisualState> = combine(appearance, equipment) { app, eqList ->
+        val map = mutableMapOf<EquipmentSlot, RpgCatalogItem>()
+        eqList.forEach { entry ->
+            val slot = runCatching { EquipmentSlot.valueOf(entry.slot) }.getOrNull()
+            val item = RpgCatalog.findItem(entry.itemId)
+            if (slot != null && item != null) map[slot] = item
+        }
+        AvatarVisualState(
+            skinColorHex = app.skinToneHex,
+            hairStyleIndex = app.hairStyleIndex,
+            hairColorHex = app.hairColorHex,
+            eyeColorHex = app.eyeColorHex,
+            expressionIndex = app.expressionIndex,
+            equippedBySlot = map,
+            activeSet = RpgCatalog.activeSetBonus(map.values.map { it.id }.toSet())
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AvatarVisualState())
+
+    val activePet: StateFlow<OwnedPetEntity?> = ownedPets
+        .map { list -> list.firstOrNull { it.isActive } ?: list.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private val _lastHatch = MutableStateFlow<HatchResult?>(null)
+    val lastHatch: StateFlow<HatchResult?> = _lastHatch.asStateFlow()
 
     val player: StateFlow<PlayerProfileEntity> = repo.playerFlow
         .map { it ?: PlayerProfileEntity() }
@@ -69,8 +120,86 @@ class AdmViewModel(private val container: AppContainer) : ViewModel() {
     init {
         viewModelScope.launch {
             repo.ensureSeeded()
+            rpgRepo.ensureRpgSeeded()
         }
         checkForUpdates(manual = false)
+    }
+
+    // === RPG Advanced Actions ===
+    fun updateAppearance(app: CharacterAppearanceEntity) {
+        viewModelScope.launch { rpgRepo.saveAppearance(app) }
+    }
+
+    fun equipCatalogItem(item: RpgCatalogItem) {
+        viewModelScope.launch { showToast(rpgRepo.equipItem(item)) }
+    }
+
+    fun unequipSlot(slot: EquipmentSlot) {
+        viewModelScope.launch { showToast(rpgRepo.unequipSlot(slot)) }
+    }
+
+    fun buyCatalogItem(item: RpgCatalogItem, overridePrice: Int? = null) {
+        viewModelScope.launch { showToast(rpgRepo.buyCatalogItem(item, overridePrice)) }
+    }
+
+    fun buyEgg(egg: EggDef) {
+        viewModelScope.launch { showToast(rpgRepo.buyEgg(egg)) }
+    }
+
+    fun buyDirectPet(species: PetSpeciesDef) {
+        viewModelScope.launch { showToast(rpgRepo.buyDirectPet(species)) }
+    }
+
+    fun buyMount(mount: MountDef) {
+        viewModelScope.launch { showToast(rpgRepo.buyMount(mount)) }
+    }
+
+    fun setActiveMount(mountId: String) {
+        viewModelScope.launch { showToast(rpgRepo.setActiveMount(mountId)) }
+    }
+
+    fun hatchEgg(egg: EggDef) {
+        viewModelScope.launch {
+            val res = rpgRepo.hatchEgg(egg)
+            _lastHatch.value = res
+            showToast(res.admMessage)
+        }
+    }
+
+    fun clearLastHatch() { _lastHatch.value = null }
+
+    fun setActivePet(petId: Long) {
+        viewModelScope.launch { showToast(rpgRepo.setActivePet(petId)) }
+    }
+
+    fun feedPet(petId: Long, food: RpgCatalogItem) {
+        viewModelScope.launch { showToast(rpgRepo.feedPet(petId, food)) }
+    }
+
+    fun usePotionOrChest(item: RpgCatalogItem) {
+        viewModelScope.launch { showToast(rpgRepo.usePotionOrChest(item)) }
+    }
+
+    fun saveBuild(name: String) {
+        viewModelScope.launch { showToast(rpgRepo.saveCurrentAsBuild(name)) }
+    }
+
+    fun loadBuild(build: CharacterBuildEntity) {
+        viewModelScope.launch { showToast(rpgRepo.loadBuild(build)) }
+    }
+
+    fun renameBuild(build: CharacterBuildEntity, newName: String) {
+        viewModelScope.launch {
+            rpgRepo.renameBuild(build, newName)
+            showToast("Build renomeada para '$newName'.")
+        }
+    }
+
+    fun deleteBuild(build: CharacterBuildEntity) {
+        viewModelScope.launch {
+            rpgRepo.deleteBuild(build)
+            showToast("Build excluída.")
+        }
     }
 
     fun checkForUpdates(manual: Boolean) {

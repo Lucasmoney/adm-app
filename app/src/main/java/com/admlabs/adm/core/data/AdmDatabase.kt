@@ -1,6 +1,8 @@
 package com.admlabs.adm.core.data
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -114,11 +116,105 @@ interface AdmDao {
         ChatMessageEntity::class,
         AdmNotificationEntity::class,
         FocusSessionEntity::class,
-        IntegrationEntity::class
+        IntegrationEntity::class,
+        CharacterAppearanceEntity::class,
+        CharacterEquipmentEntity::class,
+        OwnedRpgItemEntity::class,
+        OwnedPetEntity::class,
+        OwnedMountEntity::class,
+        CharacterBuildEntity::class,
+        CoinTransactionEntity::class,
+        DiscoveredSpeciesEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AdmDatabase : RoomDatabase() {
     abstract fun admDao(): AdmDao
+    abstract fun rpgDao(): RpgDao
+
+    companion object {
+        /** Non-destructive v1 -> v2 migration preserving 100% of existing user quests, XP and Coins on OTA update. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `character_appearance` (
+                        `playerId` INTEGER NOT NULL,
+                        `skinToneHex` INTEGER NOT NULL,
+                        `hairStyleIndex` INTEGER NOT NULL,
+                        `hairColorHex` INTEGER NOT NULL,
+                        `eyeColorHex` INTEGER NOT NULL,
+                        `expressionIndex` INTEGER NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`playerId`)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `character_equipment` (
+                        `slot` TEXT NOT NULL,
+                        `itemId` TEXT NOT NULL,
+                        `equippedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`slot`)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `owned_rpg_items` (
+                        `itemId` TEXT NOT NULL,
+                        `quantity` INTEGER NOT NULL,
+                        `acquiredAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`itemId`)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `owned_pets` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `speciesId` TEXT NOT NULL,
+                        `nickname` TEXT NOT NULL,
+                        `xp` INTEGER NOT NULL,
+                        `stage` TEXT NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `hatchedAtMs` INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `owned_mounts` (
+                        `mountId` TEXT NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `acquiredAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`mountId`)
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `character_builds` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `appearanceCsv` TEXT NOT NULL,
+                        `equipmentCsv` TEXT NOT NULL,
+                        `activePetSpeciesId` TEXT NOT NULL,
+                        `activeMountId` TEXT NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `coin_transactions` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `txType` TEXT NOT NULL,
+                        `amount` INTEGER NOT NULL,
+                        `balanceBefore` INTEGER NOT NULL,
+                        `balanceAfter` INTEGER NOT NULL,
+                        `refId` TEXT NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `discovered_species` (
+                        `speciesId` TEXT NOT NULL,
+                        `firstDiscoveredAtMs` INTEGER NOT NULL,
+                        `hatchCount` INTEGER NOT NULL,
+                        PRIMARY KEY(`speciesId`)
+                    )
+                """.trimIndent())
+            }
+        }
+    }
 }

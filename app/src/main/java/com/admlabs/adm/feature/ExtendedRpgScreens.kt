@@ -28,6 +28,9 @@ import com.admlabs.adm.core.data.*
 import com.admlabs.adm.core.designsystem.*
 import com.admlabs.adm.core.domain.AdmDialogContext
 import com.admlabs.adm.core.domain.AdmPersonality
+import com.admlabs.adm.core.domain.EquipmentSlot
+import com.admlabs.adm.core.domain.PetStage
+import com.admlabs.adm.core.domain.RpgCatalog
 import com.admlabs.adm.core.domain.RpgEngine
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -41,19 +44,25 @@ fun MoreHubScreen(
     onNavigate: (String) -> Unit
 ) {
     val destinations = listOf(
-        Triple("assistant", "Assistente ADM", PixelIconType.CROWN),
+        Triple("character_studio", "Character Studio (Avatar & Builds)", PixelIconType.HELMET),
+        Triple("pet_collection", "Mascotes & Evolução", PixelIconType.STAR),
+        Triple("egg_hatch", "Incubadora de Ovos Mágicos", PixelIconType.DIAMOND),
+        Triple("food_care", "Alimentos & Cuidados", PixelIconType.POTION_XP),
+        Triple("mount_stable", "Estábulo de Montarias", PixelIconType.SWORD),
+        Triple("bestiary", "Bestiário & Coleções", PixelIconType.BOOK),
+        Triple("shop", "Loja RPG (15 Categorias)", PixelIconType.CHEST),
+        Triple("inventory", "Inventário RPG", PixelIconType.BACKPACK),
+        Triple("assistant", "Assistente ADM (Voz & IA)", PixelIconType.CROWN),
         Triple("chat", "Chat com ADM", PixelIconType.BOLT),
-        Triple("profile", "Personagem & Perfil", PixelIconType.HELMET),
-        Triple("inventory", "Inventário", PixelIconType.BACKPACK),
-        Triple("shop", "Loja RPG", PixelIconType.CHEST),
+        Triple("profile", "Perfil & Atributos", PixelIconType.SHIELD),
         Triple("focus", "Modo Foco / Boss Fight", PixelIconType.SWORD),
-        Triple("stats", "Estatísticas", PixelIconType.STAR),
+        Triple("stats", "Estatísticas", PixelIconType.TROPHY),
         Triple("campaigns", "Campanhas & Bosses", PixelIconType.QUEST_SHIELD),
         Triple("rewards", "Recompensas Reais", PixelIconType.GIFT),
-        Triple("seasons", "Temporadas & Battle Pass", PixelIconType.TROPHY),
+        Triple("seasons", "Temporadas & Battle Pass", PixelIconType.CROWN),
         Triple("integrations", "Central de Integrações", PixelIconType.DIAMOND),
         Triple("notifications", "Notificações", PixelIconType.BELL),
-        Triple("settings", "Configurações", PixelIconType.SHIELD)
+        Triple("settings", "Configurações & Atualizações", PixelIconType.SHIELD)
     )
 
     LazyColumn(
@@ -410,10 +419,14 @@ fun FocusBossScreen(
 @Composable
 fun CharacterProfileScreen(
     player: PlayerProfileEntity,
+    avatarVisualState: AvatarVisualState = AvatarVisualState(),
+    activePet: OwnedPetEntity? = null,
+    onOpenStudio: () -> Unit,
     onOpenInventory: () -> Unit,
     onOpenShop: () -> Unit
 ) {
     val levelInfo = RpgEngine.computeLevelProgress(player.totalXp)
+    val activePetSpecies = activePet?.let { RpgCatalog.findSpecies(it.speciesId) }
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 14.dp, bottom = 18.dp),
@@ -423,22 +436,42 @@ fun CharacterProfileScreen(
             Text("Personagem", color = AdmColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         }
         item(key = "prof_card", contentType = "card") {
-            AdmCard(modifier = Modifier.fillMaxWidth(), borderColor = AdmColors.Gold, backgroundColor = AdmColors.SurfaceElevated) {
+            AdmCard(
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = avatarVisualState.activeSet?.let { Color(it.auraColorHex) } ?: AdmColors.Gold,
+                backgroundColor = AdmColors.SurfaceElevated
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(R.drawable.adm_hero_avatar),
-                        contentDescription = "Herói",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(86.dp).clip(RoundedCornerShape(16.dp)).border(2.dp, AdmColors.Gold, RoundedCornerShape(16.dp))
-                    )
-                    Spacer(Modifier.width(14.dp))
-                    Column {
+                    Box(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AdmColors.BgDeep)
+                            .border(2.dp, AdmColors.Gold, RoundedCornerShape(16.dp))
+                            .clickable(onClick = onOpenStudio),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AdmLayeredPixelAvatar(state = avatarVisualState, size = 90.dp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(player.name, color = AdmColors.TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                         Text(RpgEngine.rankForLevel(levelInfo.level), color = AdmColors.Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text("Título: ${RpgEngine.titleForLevel(levelInfo.level)}", color = AdmColors.Cyan, fontSize = 12.sp)
                         Spacer(Modifier.height(6.dp))
                         Text("Lv.${levelInfo.level} • ${player.totalXp} XP • ${player.crystals} Cristais", color = AdmColors.TextSecondary, fontSize = 11.sp)
                     }
+                    if (activePet != null && activePetSpecies != null) {
+                        AdmPixelPetSprite(
+                            species = activePetSpecies,
+                            stage = PetStage.forXp(activePet.xp),
+                            size = 52.dp
+                        )
+                    }
+                }
+                avatarVisualState.activeSet?.let { set ->
+                    Spacer(Modifier.height(8.dp))
+                    Text("✨ Conjunto Ativo: ${set.name} (${set.bonusLabel})", color = Color(set.auraColorHex), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))
                 AdmXpBar(progress = levelInfo.progressFraction, modifier = Modifier.fillMaxWidth(), height = 8.dp)
@@ -446,15 +479,23 @@ fun CharacterProfileScreen(
         }
         item(key = "prof_equip", contentType = "equip") {
             AdmCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Equipamento Atual", color = AdmColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Equipamento Atual (${avatarVisualState.equippedBySlot.size}/${EquipmentSlot.entries.size} slots)", color = AdmColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("• Armadura/Capa: ${player.equippedArmor}", color = AdmColors.TextSecondary, fontSize = 13.sp)
-                Text("• Arma: ${player.equippedWeapon}", color = AdmColors.TextSecondary, fontSize = 13.sp)
-                Text("• Acessório: ${player.equippedAccessory}", color = AdmColors.TextSecondary, fontSize = 13.sp)
-                Spacer(Modifier.height(10.dp))
+                EquipmentSlot.entries.forEach { slot ->
+                    val equipped = avatarVisualState.equippedBySlot[slot]
+                    Text(
+                        text = "• ${slot.label}: ${equipped?.name ?: "Vazio"}",
+                        color = equipped?.rarity?.color ?: AdmColors.TextMuted,
+                        fontSize = 12.sp,
+                        fontWeight = if (equipped != null) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                AdmGradientButton("Abrir Character Studio", onOpenStudio, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AdmGradientButton("Customizar (Inventário)", onOpenInventory, Modifier.weight(1f))
-                    AdmOutlinedButton("Loja", onOpenShop)
+                    AdmOutlinedButton("Inventário RPG", onOpenInventory, Modifier.weight(1f))
+                    AdmOutlinedButton("Loja RPG", onOpenShop, Modifier.weight(1f), borderColor = AdmColors.Gold, textColor = AdmColors.Gold)
                 }
             }
         }

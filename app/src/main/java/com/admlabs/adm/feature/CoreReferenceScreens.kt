@@ -28,11 +28,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.admlabs.adm.R
 import com.admlabs.adm.core.data.InventoryItemEntity
+import com.admlabs.adm.core.data.OwnedPetEntity
 import com.admlabs.adm.core.data.PlayerProfileEntity
 import com.admlabs.adm.core.data.QuestEntity
 import com.admlabs.adm.core.designsystem.*
 import com.admlabs.adm.core.domain.AdmDialogContext
 import com.admlabs.adm.core.domain.AdmPersonality
+import com.admlabs.adm.core.domain.MountDef
+import com.admlabs.adm.core.domain.PetStage
+import com.admlabs.adm.core.domain.RpgCatalog
 import com.admlabs.adm.core.domain.RpgEngine
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -261,6 +265,9 @@ fun HomeLobbyScreen(
     player: PlayerProfileEntity,
     quests: List<QuestEntity>,
     unreadNotifs: Int,
+    avatarVisualState: AvatarVisualState = AvatarVisualState(),
+    activePet: OwnedPetEntity? = null,
+    activeMount: MountDef? = null,
     onNavigate: (String) -> Unit,
     onToggleQuest: (QuestEntity) -> Unit,
     onOpenQuestDetail: (Long) -> Unit
@@ -268,6 +275,7 @@ fun HomeLobbyScreen(
     val levelInfo = RpgEngine.computeLevelProgress(player.totalXp)
     val completedToday = quests.count { it.isCompleted }.coerceAtMost(3)
     val greeting = remember { AdmPersonality.nextLine(AdmDialogContext.WELCOME) }
+    val activePetSpecies = activePet?.let { RpgCatalog.findSpecies(it.speciesId) }
 
     // Subtle idle float animation deferred to Draw phase via graphicsLayer (Compose Performance Rule)
     val infinite = rememberInfiniteTransition(label = "heroFloat")
@@ -393,24 +401,94 @@ fun HomeLobbyScreen(
             }
         }
 
-        // Pixel Hero Stage (matching REFERENCE_OFFICIAL.jpg Screen #3)
+        // Pixel Hero Stage (matching REFERENCE_OFFICIAL.jpg Screen #3) + Live 11-Layer Avatar & Animated Pet
         item(key = "hero_stage", contentType = "hero_stage") {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(175.dp)
+                    .height(192.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .border(1.2.dp, AdmColors.BorderGlow, RoundedCornerShape(18.dp))
-                    .clickable { onNavigate("profile") }
+                    .border(
+                        width = 1.4.dp,
+                        color = avatarVisualState.activeSet?.let { Color(it.auraColorHex) } ?: AdmColors.BorderGlow,
+                        shape = RoundedCornerShape(18.dp)
+                    )
+                    .clickable { onNavigate("character_studio") }
             ) {
                 Image(
                     painter = painterResource(R.drawable.adm_lobby_stage),
                     contentDescription = "Palco do Herói",
                     contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { translationY = floatOffset }
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    AdmColors.BgDeep.copy(alpha = 0.25f),
+                                    AdmColors.BgDeep.copy(alpha = 0.42f),
+                                    AdmColors.BgDeep.copy(alpha = 0.72f)
+                                )
+                            )
+                        )
                 )
+                // Live customizable RPG Hero + Active Companion Pet + Optional Mount
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp)
+                        .graphicsLayer { translationY = floatOffset },
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (activeMount != null) {
+                        AdmPixelMountSprite(
+                            mount = activeMount,
+                            size = 64.dp,
+                            modifier = Modifier.clickable { onNavigate("mount_stable") }
+                        )
+                    }
+                    AdmLayeredPixelAvatar(
+                        state = avatarVisualState,
+                        size = 132.dp
+                    )
+                    if (activePet != null && activePetSpecies != null) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable { onNavigate("pet_collection") }
+                        ) {
+                            AdmPixelPetSprite(
+                                species = activePetSpecies,
+                                stage = PetStage.forXp(activePet.xp),
+                                size = 56.dp
+                            )
+                            Text(
+                                text = activePet.nickname,
+                                color = AdmColors.Gold,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+                // Top-left Character Studio quick badge
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(AdmColors.BgDeep.copy(alpha = 0.84f))
+                        .border(1.dp, AdmColors.PurpleGlow.copy(alpha = 0.85f), RoundedCornerShape(50))
+                        .clickable { onNavigate("character_studio") }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PixelIcon(PixelIconType.HELMET, size = 14.dp)
+                    Spacer(Modifier.width(5.dp))
+                    Text("Estúdio RPG", color = AdmColors.TextPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
                 // Quick floating ADM Robot chat trigger on bottom-right corner
                 Row(
                     modifier = Modifier
@@ -472,6 +550,32 @@ fun HomeLobbyScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     QuickTile("Inventário", PixelIconType.BACKPACK, Modifier.weight(1f)) { onNavigate("inventory") }
                     QuickTile("Loja", PixelIconType.CHEST, Modifier.weight(1f)) { onNavigate("shop") }
+                }
+            }
+        }
+
+        // RPG Module Quick-Strip (Estúdio, Mascotes, Ovos, Estábulo, Bestiário)
+        item(key = "rpg_strip", contentType = "rpg_strip") {
+            val rpgShortcuts = listOf(
+                Triple("character_studio", "Estúdio", AdmColors.PurpleGlow),
+                Triple("pet_collection", "Mascotes", AdmColors.Green),
+                Triple("egg_hatch", "Ovos", AdmColors.Gold),
+                Triple("food_care", "Alimentos", AdmColors.Cyan),
+                Triple("mount_stable", "Montarias", AdmColors.Pink),
+                Triple("bestiary", "Bestiário", AdmColors.Blue)
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(rpgShortcuts, key = { it.first }, contentType = { "rpg_chip" }) { (route, label, accent) ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(AdmColors.SurfaceElevated)
+                            .border(1.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(50))
+                            .clickable { onNavigate(route) }
+                            .padding(horizontal = 13.dp, vertical = 7.dp)
+                    ) {
+                        Text(label, color = accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             }
         }

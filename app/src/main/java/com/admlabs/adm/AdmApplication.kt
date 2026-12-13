@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.admlabs.adm.core.ai.AdmAiEngine
 import com.admlabs.adm.core.data.AdmDatabase
 import com.admlabs.adm.core.data.AdmRepository
+import com.admlabs.adm.core.data.RpgModuleRepository
 import com.admlabs.adm.core.notifications.AdmNotificationHelper
 import com.admlabs.adm.core.notifications.AdmVoiceSpeaker
 
@@ -13,9 +14,10 @@ class AppContainer(app: Application) {
         app,
         AdmDatabase::class.java,
         "adm_rpg.db"
-    ).fallbackToDestructiveMigration().build()
+    ).addMigrations(AdmDatabase.MIGRATION_1_2).build()
 
     val repository = AdmRepository(database.admDao(), app)
+    val rpgRepository = RpgModuleRepository(database, database.admDao(), database.rpgDao())
     val aiEngine = AdmAiEngine(repository)
     val voiceSpeaker = AdmVoiceSpeaker(app)
 }

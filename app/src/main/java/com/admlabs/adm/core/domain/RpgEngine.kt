@@ -79,7 +79,8 @@ object RpgEngine {
 
 enum class AdmDialogContext {
     WELCOME, QUEST_DONE, OVERDUE_L1, OVERDUE_L2, OVERDUE_L3, OVERDUE_L4, OVERDUE_L5,
-    FOCUS_BOSS, LEVEL_UP, PROCRASTINATION
+    FOCUS_BOSS, LEVEL_UP, PROCRASTINATION,
+    EQUIP_RARE, SHOP_BUY, EGG_HATCH, PET_FEED, PET_EVOLVE
 }
 
 object AdmPersonality {
@@ -130,6 +131,28 @@ object AdmPersonality {
         AdmDialogContext.PROCRASTINATION to listOf(
             "20 min travado no lobby? Quebra a quest em 1 passo de 5 minutos e vai!",
             "Scroll infinito é nerf voluntário. Volta pro farm que o XP não cai do céu."
+        ),
+        AdmDialogContext.EQUIP_RARE to listOf(
+            "MEU DEUS, JOGADOR! Equipou essa relíquia e a aura foi de NPC pra Boss de raid!",
+            "Build atualizada! O boneco finalmente saiu do tutorial KKKKK.",
+            "Drop absurdo no inventário! Só não vale ficar AFK admirando a armadura."
+        ),
+        AdmDialogContext.SHOP_BUY to listOf(
+            "Gold bem gasto, zero arrependimento! Inventário ficando puro meta.",
+            "Passou o ouro sem dó! Investimento pesado na tua gameplay."
+        ),
+        AdmDialogContext.EGG_HATCH to listOf(
+            "Casca rachou! Novo squad member desbloqueado — RNG sorriu hoje!",
+            "Olha quem saiu do ovo! Trata direito que esse pet vai carregar teu farm.",
+            "Hatch abençoado pelo ADM! Saiu pronto pra moggar as dailies."
+        ),
+        AdmDialogContext.PET_FEED to listOf(
+            "Olha o cria sendo alimentado. Esse pet tá recebendo tratamento melhor que o jogador KKKKK.",
+            "Lanche tático entregue! Buchin cheio e barra de XP do pet subindo no talo."
+        ),
+        AdmDialogContext.PET_EVOLVE to listOf(
+            "EVOLUIU! Teu mascote deu diff em metade do servidor. Respeita o hype!",
+            "Forma nova liberada! Do ovo humilde pra lenda — pura disciplina."
         )
     )
 

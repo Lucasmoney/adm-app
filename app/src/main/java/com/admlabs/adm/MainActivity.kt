@@ -36,6 +36,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.admlabs.adm.core.designsystem.*
+import com.admlabs.adm.core.domain.RpgCatalog
 import com.admlabs.adm.feature.*
 
 class MainActivity : ComponentActivity() {
@@ -60,8 +61,15 @@ fun AdmAppRoot(container: AppContainer) {
 
     val player by vm.player.collectAsStateWithLifecycle()
     val quests by vm.quests.collectAsStateWithLifecycle()
-    val inventory by vm.inventory.collectAsStateWithLifecycle()
-    val shop by vm.shop.collectAsStateWithLifecycle()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
+    val ownedRpgItems by vm.ownedRpgItems.collectAsStateWithLifecycle()
+    val ownedPets by vm.ownedPets.collectAsStateWithLifecycle()
+    val ownedMounts by vm.ownedMounts.collectAsStateWithLifecycle()
+    val builds by vm.builds.collectAsStateWithLifecycle()
+    val discoveredSpecies by vm.discoveredSpecies.collectAsStateWithLifecycle()
+    val avatarVisualState by vm.avatarVisualState.collectAsStateWithLifecycle()
+    val activePet by vm.activePet.collectAsStateWithLifecycle()
+    val lastHatch by vm.lastHatch.collectAsStateWithLifecycle()
     val campaigns by vm.campaigns.collectAsStateWithLifecycle()
     val rewards by vm.realRewards.collectAsStateWithLifecycle()
     val chatMessages by vm.chatMessages.collectAsStateWithLifecycle()
@@ -74,6 +82,13 @@ fun AdmAppRoot(container: AppContainer) {
     val updateProgress by vm.updateProgress.collectAsStateWithLifecycle()
     val checkingUpdate by vm.checkingUpdate.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    val activeMount = remember(ownedMounts) {
+        ownedMounts.firstOrNull { it.isActive }?.let { RpgCatalog.findMount(it.mountId) }
+    }
+    val equippedIds = remember(avatarVisualState) {
+        avatarVisualState.equippedBySlot.values.map { it.id }.toSet()
+    }
 
     var activeFocusTitle by remember { mutableStateOf("Estudar Kotlin") }
     var activeFocusMinutes by remember { mutableIntStateOf(25) }
@@ -158,6 +173,9 @@ fun AdmAppRoot(container: AppContainer) {
                             player = player,
                             quests = quests,
                             unreadNotifs = notifications.count { !it.isRead },
+                            avatarVisualState = avatarVisualState,
+                            activePet = activePet,
+                            activeMount = activeMount,
                             onNavigate = ::nav,
                             onToggleQuest = vm::toggleQuest,
                             onOpenQuestDetail = { id -> nav("quest_detail/$id") }
@@ -184,14 +202,108 @@ fun AdmAppRoot(container: AppContainer) {
                         MoreHubScreen(player = player, onNavigate = ::nav)
                     }
                     composable("inventory") {
-                        InventoryScreen(items = inventory, onUseOrEquip = vm::useOrEquip)
+                        AdvancedInventoryScreen(
+                            ownedItems = ownedRpgItems,
+                            equippedIds = equippedIds,
+                            activePet = activePet,
+                            onEquip = vm::equipCatalogItem,
+                            onUsePotionOrChest = vm::usePotionOrChest,
+                            onFeedActivePet = vm::feedPet,
+                            onOpenEggHatch = { nav("egg_hatch") },
+                            onOpenPets = { nav("pet_collection") },
+                            onOpenShop = { nav("shop") }
+                        )
                     }
                     composable("shop") {
-                        ShopScreen(
+                        AdvancedRpgShopScreen(
                             player = player,
-                            items = shop,
-                            onBuy = vm::buyItem,
+                            ownedItems = ownedRpgItems,
+                            ownedMounts = ownedMounts,
+                            onBuyItem = vm::buyCatalogItem,
+                            onBuyEgg = vm::buyEgg,
+                            onBuyPet = vm::buyDirectPet,
+                            onBuyMount = vm::buyMount,
                             onOpenRewards = { nav("rewards") }
+                        )
+                    }
+                    composable("character_studio") {
+                        CharacterStudioScreen(
+                            player = player,
+                            appearance = appearance,
+                            visualState = avatarVisualState,
+                            ownedItems = ownedRpgItems,
+                            activePet = activePet,
+                            builds = builds,
+                            onUpdateAppearance = vm::updateAppearance,
+                            onEquipItem = vm::equipCatalogItem,
+                            onUnequipSlot = vm::unequipSlot,
+                            onSaveBuild = vm::saveBuild,
+                            onLoadBuild = vm::loadBuild,
+                            onRenameBuild = vm::renameBuild,
+                            onDeleteBuild = vm::deleteBuild,
+                            onOpenShop = { nav("shop") },
+                            onOpenPets = { nav("pet_collection") },
+                            onOpenStable = { nav("mount_stable") }
+                        )
+                    }
+                    composable("pet_collection") {
+                        PetCollectionScreen(
+                            pets = ownedPets,
+                            discovered = discoveredSpecies,
+                            onSelectPet = { id -> nav("pet_detail/$id") },
+                            onActivatePet = vm::setActivePet,
+                            onOpenEggHatch = { nav("egg_hatch") },
+                            onOpenFoodCare = { nav("food_care") },
+                            onOpenBestiary = { nav("bestiary") }
+                        )
+                    }
+                    composable(
+                        route = "pet_detail/{petId}",
+                        arguments = listOf(navArgument("petId") { type = NavType.LongType })
+                    ) { entry ->
+                        val pid = entry.arguments?.getLong("petId") ?: -1L
+                        val pet = ownedPets.firstOrNull { it.id == pid }
+                        PetDetailScreen(
+                            pet = pet,
+                            ownedItems = ownedRpgItems,
+                            onBack = { navController.popBackStack() },
+                            onActivate = vm::setActivePet,
+                            onFeed = vm::feedPet,
+                            onOpenShop = { nav("shop") }
+                        )
+                    }
+                    composable("egg_hatch") {
+                        EggHatchScreen(
+                            player = player,
+                            ownedItems = ownedRpgItems,
+                            lastHatch = lastHatch,
+                            onHatchEgg = vm::hatchEgg,
+                            onBuyEgg = vm::buyEgg,
+                            onDismissHatch = vm::clearLastHatch
+                        )
+                    }
+                    composable("food_care") {
+                        FoodCareScreen(
+                            player = player,
+                            activePet = activePet,
+                            ownedItems = ownedRpgItems,
+                            onFeed = vm::feedPet,
+                            onBuyFood = { food -> vm.buyCatalogItem(food) }
+                        )
+                    }
+                    composable("bestiary") {
+                        BestiaryScreen(
+                            discovered = discoveredSpecies,
+                            ownedMounts = ownedMounts,
+                            equippedIds = equippedIds
+                        )
+                    }
+                    composable("mount_stable") {
+                        MountStableScreen(
+                            player = player,
+                            ownedMounts = ownedMounts,
+                            onBuyMount = vm::buyMount,
+                            onActivateMount = vm::setActiveMount
                         )
                     }
                     composable("assistant") {
@@ -281,6 +393,9 @@ fun AdmAppRoot(container: AppContainer) {
                     composable("profile") {
                         CharacterProfileScreen(
                             player = player,
+                            avatarVisualState = avatarVisualState,
+                            activePet = activePet,
+                            onOpenStudio = { nav("character_studio") },
                             onOpenInventory = { nav("inventory") },
                             onOpenShop = { nav("shop") }
                         )

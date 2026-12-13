@@ -366,10 +366,11 @@ fun AdmBottomNavigation(
         ) {
             AdmBottomNavItems.forEach { item ->
                 val isSelected = currentRoute == item.route ||
-                    (item.route == "more" && currentRoute in setOf(
+                    (item.route == "more" && (currentRoute in setOf(
                         "inventory", "shop", "assistant", "chat", "stats", "settings",
-                        "notifications", "profile", "campaigns", "rewards", "seasons", "integrations", "focus"
-                    ))
+                        "notifications", "profile", "campaigns", "rewards", "seasons", "integrations", "focus",
+                        "character_studio", "pet_collection", "egg_hatch", "food_care", "bestiary", "mount_stable"
+                    ) || currentRoute.startsWith("pet_detail/")))
                 Column(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))

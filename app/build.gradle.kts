@@ -27,8 +27,8 @@ android {
         applicationId = "com.admlabs.adm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.1.0"
 
         buildConfigField("String", "GITHUB_REPO", "\"Lucasmoney/adm-app\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
