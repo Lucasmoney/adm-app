@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][string]$Version,
     [string]$Notes = "Atualização automática do aplicativo ADM."
 )
@@ -47,8 +47,9 @@ try {
     Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/$($old.id)" -Headers $headers -Method Delete | Out-Null
 } catch {}
 
-$relBody = @{ tag_name = $tag; name = "ADM $tag"; body = $Notes; draft = $false; prerelease = $false } | ConvertTo-Json
-$created = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases" -Headers $headers -Method Post -Body $relBody -ContentType "application/json"
+$relBody = @{ tag_name = $tag; name = "ADM $tag"; body = $Notes; draft = $false; prerelease = $false } | ConvertTo-Json -Compress
+$relBytes = [System.Text.Encoding]::UTF8.GetBytes($relBody)
+$created = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases" -Headers $headers -Method Post -Body $relBytes -ContentType "application/json; charset=utf-8"
 
 Write-Output "[5/5] Uploading signed APK asset ($apkName) to GitHub Release..."
 $uploadUrl = ($created.upload_url -replace '\{\?name,label\}', '') + "?name=$apkName"
