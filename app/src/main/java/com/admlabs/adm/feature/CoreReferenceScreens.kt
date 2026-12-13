@@ -352,22 +352,44 @@ fun HomeLobbyScreen(
             }
         }
 
-        // Welcome Greeting
+        // Welcome Greeting + Version Sync Badge (v1.0.3)
         item(key = "welcome", contentType = "welcome") {
-            Column {
-                Text(
-                    text = "Olá, ${player.name.substringBefore(" ")}!",
-                    color = AdmColors.TextPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = greeting,
-                    color = AdmColors.TextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Olá, ${player.name.substringBefore(" ")}!",
+                        color = AdmColors.TextPrimary,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = greeting,
+                        color = AdmColors.TextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(AdmColors.Green.copy(alpha = 0.16f))
+                        .border(1.dp, AdmColors.Green.copy(alpha = 0.7f), RoundedCornerShape(50))
+                        .clickable { onNavigate("settings") }
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "v${com.admlabs.adm.BuildConfig.VERSION_NAME} OTA",
+                        color = AdmColors.Green,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
             }
         }
 
